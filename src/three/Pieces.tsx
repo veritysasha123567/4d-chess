@@ -6,7 +6,8 @@ import * as THREE from 'three';
 import type { Color, Piece, PieceType } from '../engine/types';
 import { shown, useGame } from '../store/game';
 import { PieceModel } from './PieceModel';
-import { LAYER_COLORS, cellPosition } from './layout';
+import { cellPosition } from './layout';
+import { BOARD_THEMES } from './themes';
 
 const DURATION = 0.75;
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -164,7 +165,7 @@ export function Pieces() {
     if (a[1] !== b[1]) {
       setBursts((list) => [
         ...list,
-        { key: ++key.current, at: a, color: LAYER_COLORS[1], delay: 0 },
+        { key: ++key.current, at: a, color: BOARD_THEMES[useGame.getState().theme].layers[1], delay: 0 },
         { key: ++key.current, at: b, color: '#67e8f9', delay: DURATION / 2 },
       ]);
     }

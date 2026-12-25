@@ -2,6 +2,8 @@
 import { memo } from 'react';
 import * as THREE from 'three';
 import type { Color, PieceType } from '../engine/types';
+import { useGame } from '../store/game';
+import type { PieceSkin } from './themes';
 
 const lathe = (points: [number, number][]) =>
   new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), 28);
@@ -36,18 +38,46 @@ const BALL = new THREE.SphereGeometry(1, 20, 16);
 const BAR = new THREE.BoxGeometry(1, 1, 1);
 const RING = new THREE.TorusGeometry(0.29, 0.018, 8, 36);
 
-const MATERIALS = [
-  new THREE.MeshPhysicalMaterial({ color: '#f4e7cb', metalness: 0.25, roughness: 0.22, clearcoat: 1, emissive: '#5a3d0c', emissiveIntensity: 0.25 }),
-  new THREE.MeshPhysicalMaterial({ color: '#1b1830', metalness: 0.75, roughness: 0.18, clearcoat: 1, emissive: '#1c0f4a', emissiveIntensity: 0.55 }),
-];
-const TRIM = [
-  new THREE.MeshStandardMaterial({ color: '#ffd37a', metalness: 1, roughness: 0.2, emissive: '#ffb020', emissiveIntensity: 0.9 }),
-  new THREE.MeshStandardMaterial({ color: '#b388ff', metalness: 0.6, roughness: 0.2, emissive: '#8b5cf6', emissiveIntensity: 2 }),
-];
+const body = (p: THREE.MeshPhysicalMaterialParameters) => new THREE.MeshPhysicalMaterial({ clearcoat: 1, ...p });
+const trimOf = (color: string, emissiveIntensity: number) =>
+  new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity, metalness: 0.8, roughness: 0.2 });
+
+/** [белые, чёрные] для тела фигуры и для отделки. */
+const SKINS: Record<PieceSkin, { body: THREE.Material[]; trim: THREE.Material[] }> = {
+  classic: {
+    body: [
+      body({ color: '#f4e7cb', metalness: 0.25, roughness: 0.22, emissive: '#5a3d0c', emissiveIntensity: 0.25 }),
+      body({ color: '#1b1830', metalness: 0.75, roughness: 0.18, emissive: '#1c0f4a', emissiveIntensity: 0.55 }),
+    ],
+    trim: [trimOf('#ffb938', 0.9), trimOf('#8b5cf6', 2)],
+  },
+  metal: {
+    body: [
+      body({ color: '#ffcf6b', metalness: 1, roughness: 0.2 }),
+      body({ color: '#8d97a8', metalness: 1, roughness: 0.28 }),
+    ],
+    trim: [trimOf('#fff2c4', 0.8), trimOf('#60a5fa', 1.8)],
+  },
+  crystal: {
+    body: [
+      body({ color: '#e0fbff', metalness: 0.1, roughness: 0.02, transparent: true, opacity: 0.62, emissive: '#67e8f9', emissiveIntensity: 0.25 }),
+      body({ color: '#7a1f4f', metalness: 0.3, roughness: 0.02, transparent: true, opacity: 0.78, emissive: '#e11d74', emissiveIntensity: 0.35 }),
+    ],
+    trim: [trimOf('#a5f3fc', 1.4), trimOf('#fb7185', 1.6)],
+  },
+  neon: {
+    body: [
+      body({ color: '#0b3b44', metalness: 0.4, roughness: 0.3, emissive: '#22d3ee', emissiveIntensity: 0.85 }),
+      body({ color: '#3a0b33', metalness: 0.4, roughness: 0.3, emissive: '#f0269c', emissiveIntensity: 0.85 }),
+    ],
+    trim: [trimOf('#cffafe', 2.2), trimOf('#fbcfe8', 2.2)],
+  },
+};
 
 export const PieceModel = memo(function PieceModel({ type, color }: { type: PieceType; color: Color }) {
-  const m = MATERIALS[color];
-  const trim = TRIM[color];
+  const skin = useGame((s) => s.skin);
+  const m = SKINS[skin].body[color];
+  const trim = SKINS[skin].trim[color];
   return (
     <group rotation-y={type === 'n' ? (color === 0 ? Math.PI / 2 : -Math.PI / 2) : 0}>
       <mesh geometry={BODY[type]} material={m} castShadow />

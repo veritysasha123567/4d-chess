@@ -27,7 +27,7 @@ function Player({ color }: { color: 0 | 1 }) {
   );
 }
 
-export function Hud({ openRules }: { openRules: () => void }) {
+export function Hud({ openRules, openLook }: { openRules: () => void; openLook: () => void }) {
   const s = useGame();
   const [panel, setPanel] = useState(false);
   const file = useRef<HTMLInputElement>(null);
@@ -76,6 +76,8 @@ export function Hud({ openRules }: { openRules: () => void }) {
           🎥 {s.preset === 'overview' ? 'Обзор' : s.preset === 'side' ? 'Сбоку' : 'Сверху'}
         </button>
         <button className="btn" onClick={() => setPanel(!panel)}>☰ История</button>
+        <button className={`btn ${s.threats ? 'btn-active' : ''}`} aria-pressed={s.threats} onClick={() => s.setLook({ threats: !s.threats })}>⚠ Угрозы</button>
+        <button className="btn" onClick={openLook}>🎨 Вид</button>
         <button className="btn" onClick={openRules}>? Правила</button>
         <button className="btn" onClick={s.toggleSound}>{s.sound ? '🔊' : '🔇'}</button>
         <button className="btn" onClick={s.toggleQuality} title="Свечение и тени">{s.quality ? '✨' : '⚡'}</button>

@@ -7,6 +7,7 @@ import type { Color, GameState, Move, Promotion, Result } from '../engine/types'
 import { LanClient, type LinkStatus } from '../net/client';
 import type { Clocks, Member, OfferKind, Role, ServerMsg } from '../net/protocol';
 import { playSfx, type Sfx } from '../audio/sound';
+import { BOARD_THEMES, PIECE_SKINS, type BoardTheme, type PieceSkin } from '../three/themes';
 
 export type Mode = 'ai' | 'local' | 'lan';
 export type CameraPreset = 'overview' | 'side' | 'top';
@@ -16,6 +17,7 @@ const TURN_MS = 3 * 60_000;
 const INCREMENT_MS = 5_000;
 const SAVE_KEY = 'chess4d.save';
 const SESSION_KEY = 'chess4d.session';
+const LOOK_KEY = 'chess4d.look';
 const MAX_IMPORT_MOVES = 2000;
 
 interface Session { code: string; playerId: string }
@@ -60,6 +62,9 @@ export interface Store {
   focus: number | null;
   sound: boolean;
   quality: boolean;
+  skin: PieceSkin;
+  theme: BoardTheme;
+  threats: boolean;
   net: Net;
 
   start: (mode: 'ai' | 'local', level?: Level, human?: Color) => void;
@@ -76,6 +81,8 @@ export interface Store {
   setFocus: (layer: number | null) => void;
   toggleSound: () => void;
   toggleQuality: () => void;
+  setLook: (look: Partial<Pick<Store, 'skin' | 'theme' | 'threats'>>) => void;
+  loadLook: () => void;
   exportGame: () => void;
   importGame: (json: string) => boolean;
   tick: (ms: number) => void;
@@ -92,6 +99,13 @@ export interface Store {
 export const live = (s: Store): GameState => s.states[s.states.length - 1];
 export const shown = (s: Store): GameState => (s.view === null ? live(s) : s.states[s.view]);
 export const resultOf = (s: Store): Result | null => s.external ?? live(s).result;
+
+/** Чьи фигуры защищает подсветка угроз на этом экране. */
+export function defendedColor(s: Store): Color {
+  if (s.mode === 'ai') return s.human;
+  if (s.mode === 'lan' && (s.net.role === 0 || s.net.role === 1)) return s.net.role;
+  return shown(s).turn;
+}
 
 /** Может ли сидящий за этим экраном сейчас ходить. */
 export function canAct(s: Store): boolean {
@@ -283,7 +297,7 @@ export const useGame = create<Store>()((set, get) => {
   return {
     screen: 'menu', mode: 'local', states: [initialState()], moves: [], view: null, external: null,
     selected: null, promo: null, level: 2, human: 0, clocks: freshClocks(), thinking: false,
-    preset: 'overview', cameraTick: 0, focus: null, sound: true, quality: true, net: NET0,
+    preset: 'overview', cameraTick: 0, focus: null, sound: true, quality: true, skin: 'classic', theme: 'space', threats: true, net: NET0,
 
     start: (mode, level = get().level, human = get().human) => {
       stopAi();
@@ -384,6 +398,23 @@ export const useGame = create<Store>()((set, get) => {
     setFocus: (focus) => set((s) => ({ focus, cameraTick: s.cameraTick + 1 })),
     toggleSound: () => set((s) => ({ sound: !s.sound })),
     toggleQuality: () => set((s) => ({ quality: !s.quality })),
+    setLook: (look) => {
+      set(look);
+      const { skin, theme, threats } = get();
+      try {
+        localStorage.setItem(LOOK_KEY, JSON.stringify({ skin, theme, threats }));
+      } catch { /* хранилище недоступно */ }
+    },
+    loadLook: () => {
+      try {
+        const v = JSON.parse(localStorage.getItem(LOOK_KEY) ?? '{}') as Record<string, unknown>;
+        set({
+          ...(typeof v.skin === 'string' && Object.hasOwn(PIECE_SKINS, v.skin) ? { skin: v.skin as PieceSkin } : {}),
+          ...(typeof v.theme === 'string' && Object.hasOwn(BOARD_THEMES, v.theme) ? { theme: v.theme as BoardTheme } : {}),
+          ...(typeof v.threats === 'boolean' ? { threats: v.threats } : {}),
+        });
+      } catch { /* повреждённая запись */ }
+    },
 
     exportGame: () => {
       const url = URL.createObjectURL(new Blob([JSON.stringify(serialize(get()), null, 2)], { type: 'application/json' }));

@@ -2,10 +2,11 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { inCheck, kingSquare, legalMovesFrom } from '../engine/rules';
-import { LAYERS, idx, type Move } from '../engine/types';
-import { shown, useGame } from '../store/game';
-import { LAYER_COLORS, cellPosition, layerY } from './layout';
+import { applyRaw, inCheck, isAttacked, kingSquare, legalMovesFrom, threatsAgainst } from '../engine/rules';
+import { LAYERS, idx, type Color, type Move } from '../engine/types';
+import { defendedColor, shown, useGame } from '../store/game';
+import { cellPosition, layerY } from './layout';
+import { BOARD_THEMES } from './themes';
 
 const TILE = new THREE.BoxGeometry(0.96, 0.06, 0.96);
 const HIT = new THREE.BoxGeometry(1, 0.1, 1);
@@ -42,14 +43,15 @@ function Label({ text, color, position, size = 0.55 }: { text: string; color: st
 function Board({ z }: { z: number }) {
   const focus = useGame((s) => s.focus);
   const dim = focus !== null && focus !== z;
-  const color = LAYER_COLORS[z];
+  const theme = BOARD_THEMES[useGame((s) => s.theme)];
+  const color = theme.layers[z];
   const materials = useMemo(
     () => [
-      new THREE.MeshPhysicalMaterial({ color: '#eef4ff', roughness: 0.08, metalness: 0.2, clearcoat: 1, transparent: true, depthWrite: false }),
-      new THREE.MeshPhysicalMaterial({ color: '#05081a', roughness: 0.2, metalness: 0.4, clearcoat: 1, transparent: true, depthWrite: false }),
+      new THREE.MeshPhysicalMaterial({ color: theme.light, roughness: 0.08, metalness: 0.2, clearcoat: 1, transparent: true, depthWrite: false }),
+      new THREE.MeshPhysicalMaterial({ color: theme.dark, roughness: 0.2, metalness: 0.4, clearcoat: 1, transparent: true, depthWrite: false }),
       new THREE.LineBasicMaterial({ color, transparent: true, toneMapped: false }),
     ] as const,
-    [color],
+    [color, theme],
   );
   useEffect(() => () => materials.forEach((m) => m.dispose()), [materials]);
   useFrame((_, dt) => {
@@ -78,7 +80,7 @@ function Board({ z }: { z: number }) {
   );
 }
 
-function Marker({ move, capture }: { move: Move; capture: boolean }) {
+function Marker({ move, capture, risky }: { move: Move; capture: boolean; risky: boolean }) {
   const ref = useRef<THREE.Group>(null);
   const time = move.kind === 'time';
   const color = capture ? '#ff5470' : time ? '#c084fc' : move.kind === 'castle' ? '#f5c76a' : '#5eead4';
@@ -98,25 +100,44 @@ function Marker({ move, capture }: { move: Move; capture: boolean }) {
           </mesh>
         )}
       </group>
+      {risky && (
+        <mesh geometry={RING} rotation-x={-Math.PI / 2} position-y={0.02} scale={1.22} raycast={() => null}>
+          <meshBasicMaterial color="#ff8a1f" transparent opacity={0.9} side={THREE.DoubleSide} toneMapped={false} />
+        </mesh>
+      )}
       <mesh geometry={HIT} material={HIT_MATERIAL} userData={{ cell: move.to }} />
     </group>
   );
 }
 
 /** Вертикальный луч между слоями: показывает, что ход или цель лежат на другом Z. */
-function Beam({ from, to, color }: { from: number; to: number; color: string }) {
+function Beam({ from, to, color, lift = 0, opacity = 0.22 }: { from: number; to: number; color: string; lift?: number; opacity?: number }) {
   const ref = useRef<THREE.Mesh>(null);
   useLayoutEffect(() => {
     const a = new THREE.Vector3(...cellPosition(from)), b = new THREE.Vector3(...cellPosition(to));
     const m = ref.current as THREE.Mesh;
+    a.y += lift;
+    b.y += lift;
     const d = b.clone().sub(a);
     m.position.copy(a).addScaledVector(d, 0.5);
     m.scale.set(1, d.length(), 1);
     m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
-  }, [from, to]);
+  }, [from, to, lift]);
   return (
     <mesh ref={ref} geometry={BEAM} raycast={() => null}>
-      <meshBasicMaterial color={color} transparent opacity={0.22} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+      <meshBasicMaterial color={color} transparent opacity={opacity} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+    </mesh>
+  );
+}
+
+/** Пульсирующее кольцо под фигурой, которой угрожают. */
+function Danger({ cell }: { cell: number }) {
+  const ref = useRef<THREE.Mesh>(null);
+  useFrame(({ clock }) => ref.current?.scale.setScalar(1.12 + Math.sin(clock.elapsedTime * 6) * 0.1));
+  const p = cellPosition(cell);
+  return (
+    <mesh ref={ref} geometry={RING} position={[p[0], p[1] + 0.02, p[2]]} rotation-x={-Math.PI / 2} raycast={() => null}>
+      <meshBasicMaterial color="#ff2d55" transparent opacity={0.95} side={THREE.DoubleSide} toneMapped={false} />
     </mesh>
   );
 }
@@ -139,6 +160,17 @@ export function Boards() {
     const all = legalMovesFrom(state, selected);
     return all.filter((m, i) => all.findIndex((o) => o.to === m.to) === i);
   }, [state, selected]);
+  const showThreats = useGame((s) => s.threats);
+  const owner = useGame(defendedColor);
+  const threats = useMemo(() => (showThreats ? threatsAgainst(state, owner) : []), [state, owner, showThreats]);
+  // клетки, где походившая фигура окажется под боем
+  const risky = useMemo(() => {
+    if (!showThreats || selected === null) return new Set<number>();
+    return new Set(moves.filter((m) => isAttacked(applyRaw(state, m), m.to, (1 - state.turn) as Color)).map((m) => m.to));
+  }, [state, selected, moves, showThreats]);
+  // при выбранной фигуре под боем видны только её обидчики
+  const focused = threats.find((t) => t.target === selected);
+  const rays = focused ? [focused] : threats;
   const check = useMemo(() => (inCheck(state, state.turn) ? kingSquare(state, state.turn) : null), [state]);
   const trail = selected !== null ? state.board[selected]?.trail ?? [] : [];
 
@@ -155,9 +187,11 @@ export function Boards() {
       {check !== null && <CellGlow cell={check} color="#ff2d55" opacity={0.75} />}
       {selected !== null && <CellGlow cell={selected} color="#38bdf8" opacity={0.55} />}
       {trail.map((cell, i) => <CellGlow key={`${cell}-${i}`} cell={cell} color="#c084fc" opacity={0.18 + i * 0.08} />)}
+      {threats.map((t) => <Danger key={t.target} cell={t.target} />)}
+      {rays.flatMap((t) => t.attackers.map((from) => <Beam key={`${from}-${t.target}`} from={from} to={t.target} color="#ff2d55" lift={0.42} opacity={0.6} />))}
       {moves.map((m) => (
         <group key={m.to}>
-          <Marker move={m} capture={state.board[m.to] !== null} />
+          <Marker move={m} capture={state.board[m.to] !== null} risky={risky.has(m.to)} />
           {Math.floor(m.to / 64) !== Math.floor((selected as number) / 64) && (
             <Beam from={selected as number} to={m.to} color={m.kind === 'time' ? '#c084fc' : '#5eead4'} />
           )}

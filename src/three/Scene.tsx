@@ -10,6 +10,7 @@ import { shown, useGame } from '../store/game';
 import { Boards } from './Boards';
 import { Pieces } from './Pieces';
 import { layerY } from './layout';
+import { BOARD_THEMES } from './themes';
 
 function CameraRig() {
   const controls = useRef<OrbitImpl>(null);
@@ -89,6 +90,7 @@ function pick(e: ThreeEvent<MouseEvent>): void {
 
 export default function Scene() {
   const quality = useGame((s) => s.quality);
+  const background = BOARD_THEMES[useGame((s) => s.theme)].background;
   return (
     <Canvas
       shadows={quality}
@@ -96,8 +98,8 @@ export default function Scene() {
       camera={{ position: [12, 8, 17], fov: 42 }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
     >
-      <color attach="background" args={['#05060f']} />
-      <fog attach="fog" args={['#05060f', 28, 75]} />
+      <color attach="background" args={[background]} />
+      <fog attach="fog" args={[background, 28, 75]} />
       <ambientLight intensity={0.45} />
       <directionalLight position={[6, 14, 8]} intensity={1.6} castShadow shadow-mapSize={[1024, 1024]} />
       <pointLight position={[-9, 2, -7]} intensity={90} color="#7c3aed" />

@@ -82,15 +82,35 @@ function attacks(p: Position, from: number, target: number): boolean {
   return true;
 }
 
+function threatens(p: Position, from: number, target: number, by: Color): boolean {
+  const q = p.board[from];
+  if (!q || q.color !== by) return false;
+  // перехват: пешка бьёт прямо перед собой то, что только что туда пришло
+  return attacks(p, from, target) || (q.type === 'p' && p.last?.to === target && target === from + SIZE * forward(by));
+}
+
 export function isAttacked(p: Position, target: number, by: Color): boolean {
-  for (let i = 0; i < CELLS; i++) {
-    const q = p.board[i];
-    if (!q || q.color !== by) continue;
-    if (attacks(p, i, target)) return true;
-    // перехват: пешка бьёт прямо перед собой то, что только что туда пришло
-    if (q.type === 'p' && p.last?.to === target && target === i + SIZE * forward(by)) return true;
-  }
+  for (let i = 0; i < CELLS; i++) if (threatens(p, i, target, by)) return true;
   return false;
+}
+
+export function attackersOf(p: Position, target: number, by: Color): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < CELLS; i++) if (threatens(p, i, target, by)) out.push(i);
+  return out;
+}
+
+export interface Threat { target: number; attackers: number[] }
+
+/** Фигуры стороны owner, которые сейчас под боем (связки атакующих не учитываются). */
+export function threatsAgainst(p: Position, owner: Color): Threat[] {
+  const out: Threat[] = [];
+  p.board.forEach((q, target) => {
+    if (!q || q.color !== owner) return;
+    const attackers = attackersOf(p, target, (1 - owner) as Color);
+    if (attackers.length) out.push({ target, attackers });
+  });
+  return out;
 }
 
 export function kingSquare(p: Position, c: Color): number {

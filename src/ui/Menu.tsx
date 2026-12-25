@@ -6,7 +6,7 @@ import type { Color } from '../engine/types';
 import { savedRoom, useGame } from '../store/game';
 import { Lan } from './Lan';
 
-export function Menu({ openRules }: { openRules: () => void }) {
+export function Menu({ openRules, openLook }: { openRules: () => void; openLook: () => void }) {
   const start = useGame((s) => s.start);
   const resume = useGame((s) => s.resumeSave);
   const lanReconnect = useGame((s) => s.lanReconnect);
@@ -38,6 +38,7 @@ export function Menu({ openRules }: { openRules: () => void }) {
           <button className="btn" onClick={() => setSaveError(!resume())}>Продолжить сохранённую</button>
           {saveError && <p className="text-sm text-slate-400">Сохранённой партии нет.</p>}
           {room && <button className="btn" onClick={lanReconnect}>Вернуться в комнату {room}</button>}
+          <button className="btn" onClick={openLook}>Скины и доски</button>
           <button className="btn" onClick={openRules}>Правила 4D</button>
         </div>
       )}
