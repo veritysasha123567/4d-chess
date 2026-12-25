@@ -27,6 +27,7 @@
     "next-env.d.ts",
     "src",
     "server",
+    "electron",
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts"
   ],

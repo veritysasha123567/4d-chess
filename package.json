@@ -7,8 +7,9 @@
     "build": "next build",
     "start": "tsx server/main.ts",
     "lan": "next build && tsx server/main.ts --lan",
-    "build:exe": "next build && node scripts/build-exe.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:app": "next build && node scripts/build-app.mjs",
+    "build:exe": "npm run build:app && electron-builder --project app-build --win portable --x64 --publish never"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",
@@ -35,9 +36,10 @@
     "@types/three": "^0.182.0",
     "@types/ws": "^8.18.2",
     "autoprefixer": "^10.7.1",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
     "postcss": "^8.5.35",
-    "postject": "^1.0.0-alpha.6",
     "tailwindcss": "^3.4.19",
     "three-stdlib": "^2.36.1",
     "typescript": "5.9"

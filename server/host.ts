@@ -14,6 +14,7 @@ export interface HostOptions {
   http: (req: IncomingMessage, res: ServerResponse) => void;
   otherUpgrade?: (req: IncomingMessage, socket: Duplex, head: Buffer) => void;
   onListening?: (localUrl: string) => void;
+  onError?: (message: string) => void;
 }
 
 /** Физические адаптеры идут первыми: адреса VPN, WSL и Docker телефону недоступны. */
@@ -29,7 +30,8 @@ export function lanAddresses(): string[] {
     .map((a) => a.ip);
 }
 
-export function startHost({ port, lan, http, otherUpgrade, onListening }: HostOptions): void {
+/** Возвращает функцию остановки: предупреждает клиентов и завершает процесс. */
+export function startHost({ port, lan, http, otherUpgrade, onListening, onError }: HostOptions): () => void {
   const server = createServer(async (req, res) => {
     if (req.url === '/lan-info') {
       const urls = lan ? lanAddresses().map((ip) => `http://${ip}:${port}`) : [];
@@ -93,9 +95,11 @@ export function startHost({ port, lan, http, otherUpgrade, onListening }: HostOp
   }, 10_000);
 
   server.on('error', (e: NodeJS.ErrnoException) => {
-    console.error(e.code === 'EADDRINUSE' ? `Порт ${port} занят. Задайте другой в переменной PORT.` : e.message);
+    const message = e.code === 'EADDRINUSE' ? `Порт ${port} занят. Закройте другую копию игры или задайте переменную PORT.` : e.message;
+    console.error(message);
     process.exitCode = 1;
     clearInterval(heartbeat);
+    onError?.(message);
   });
 
   server.listen(port, lan ? '0.0.0.0' : '127.0.0.1', () => {
@@ -122,4 +126,5 @@ export function startHost({ port, lan, http, otherUpgrade, onListening }: HostOp
   process.on('SIGINT', stop);
   process.on('SIGTERM', stop);
   process.on('SIGHUP', stop);
+  return stop;
 }

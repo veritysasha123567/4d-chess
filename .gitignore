@@ -4,3 +4,4 @@ out/
 dist/
 vendor/
 *.tsbuildinfo
+app-build/
