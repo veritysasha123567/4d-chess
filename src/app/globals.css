@@ -1,0 +1,13 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html, body { margin: 0; background: #05060f; color: #e2e8f0; font-family: system-ui, 'Segoe UI', sans-serif; overscroll-behavior: none; }
+
+@layer components {
+  .glass { @apply rounded-2xl border border-white/10 bg-slate-950/70 shadow-2xl shadow-indigo-950/50 backdrop-blur-xl; }
+  .btn { @apply min-h-11 rounded-xl border border-white/10 bg-slate-900/75 px-3 py-2 text-sm text-slate-100 backdrop-blur transition hover:border-cyan-300/50 hover:bg-slate-800 active:scale-95 disabled:pointer-events-none disabled:opacity-35; }
+  .btn-primary { @apply border-transparent bg-gradient-to-r from-amber-400 to-fuchsia-500 font-semibold text-slate-950 hover:from-amber-300 hover:to-fuchsia-400; }
+  .btn-active { @apply border-cyan-300 bg-cyan-500/25; }
+  .input { @apply min-h-11 rounded-xl border border-white/10 bg-black/40 px-3 text-sm outline-none focus:border-cyan-300/60; }
+}

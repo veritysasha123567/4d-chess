@@ -1,0 +1,35 @@
+name: Windows exe
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build:exe
+      - name: Smoke test
+        shell: pwsh
+        run: |
+          $p = Start-Process dist\4DChess.exe -ArgumentList '--local','--no-open' -PassThru
+          try {
+            Start-Sleep -Seconds 8
+            $r = Invoke-WebRequest http://localhost:3000/ -UseBasicParsing
+            if ($r.StatusCode -ne 200) { throw "HTTP $($r.StatusCode)" }
+          } finally {
+            Stop-Process -Id $p.Id -Force
+          }
+      - name: Publish release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "build-${{ github.run_number }}" dist/4DChess.exe --title "4D Chess build ${{ github.run_number }}" --notes "Windows x64" --latest
